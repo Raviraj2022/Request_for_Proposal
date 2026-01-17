@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  createdAt DateTime @default(now())
+  password  String
+  rfps      RFP[]
+}
+
+model RFP {
+  id             String      @id @default(uuid())
+  title          String
+  rawInput       String
+  budgetTotal    Float
+  currency       String
+  deliveryDays   Int
+  paymentTerms   String
+  warrantyMonths Int
+  status         RFPStatus   @default(DRAFT)
+  createdById    String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  emailLogs      EmailLog[]
+  proposals      Proposal[]
+  createdBy      User        @relation(fields: [createdById], references: [id])
+  items          RFPItem[]
+  vendors        RFPVendor[]
+}
+
+model RFPItem {
+  id             String   @id @default(uuid())
+  rfpId          String
+  itemName       String
+  quantity       Int
+  specifications String
+  createdAt      DateTime @default(now())
+  rfp            RFP      @relation(fields: [rfpId], references: [id])
+}
+
+model Vendor {
+  id            String      @id @default(uuid())
+  name          String
+  email         String
+  contactPerson String?
+  createdAt     DateTime    @default(now())
+  proposals     Proposal[]
+  rfps          RFPVendor[]
+}
+
+model RFPVendor {
+  id       String          @id @default(uuid())
+  rfpId    String
+  vendorId String
+  status   RFPVendorStatus @default(SENT)
+  sentAt   DateTime?
+  rfp      RFP             @relation(fields: [rfpId], references: [id])
+  vendor   Vendor          @relation(fields: [vendorId], references: [id])
+
+  @@unique([rfpId, vendorId])
+}
+
+model Proposal {
+  id               String         @id @default(uuid())
+  rfpId            String
+  vendorId         String
+  rawEmail         String
+  extractedData    Json
+  totalPrice       Float
+  currency         String
+  deliveryTimeline String
+  paymentTerms     String
+  warranty         String?
+  createdAt        DateTime       @default(now())
+  evaluation       Evaluation?
+  rfp              RFP            @relation(fields: [rfpId], references: [id])
+  vendor           Vendor         @relation(fields: [vendorId], references: [id])
+  items            ProposalItem[]
+
+  @@unique([rfpId, vendorId])
+}
+
+model ProposalItem {
+  id         String   @id @default(uuid())
+  proposalId String
+  itemName   String
+  unitPrice  Float
+  quantity   Int
+  totalPrice Float
+  proposal   Proposal @relation(fields: [proposalId], references: [id])
+}
+
+model Evaluation {
+  id              String    @id @default(uuid())
+  proposalId      String    @unique
+  priceScore      Int
+  complianceScore Int
+  deliveryScore   Int
+  riskLevel       RiskLevel
+  overallScore    Int
+  aiSummary       String
+  createdAt       DateTime  @default(now())
+  proposal        Proposal  @relation(fields: [proposalId], references: [id])
+}
+
+model EmailLog {
+  id        String         @id @default(uuid())
+  direction EmailDirection
+  email     String
+  subject   String
+  messageId String?
+  rfpId     String?
+  createdAt DateTime       @default(now())
+  rfp       RFP?           @relation(fields: [rfpId], references: [id])
+}
+
+enum RFPStatus {
+  DRAFT
+  SENT
+  RESPONSES_RECEIVED
+  AWARDED
+}
+
+enum RFPVendorStatus {
+  SENT
+  RESPONDED
+  NO_RESPONSE
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum EmailDirection {
+  INBOUND
+  OUTBOUND
+}
